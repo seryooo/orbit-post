@@ -52,6 +52,11 @@ h2{margin:0;font-size:clamp(30px,8vw,46px);text-shadow:0 4px 0 #0006}
 @keyframes bump{40%{transform:scale(1.25)}}
 .mult.bump,.mult .bump{animation:none}
 .next{width:min(300px,90%);font-size:15px}
+.taunt{max-width:330px;margin:2px auto 4px;padding:8px 16px;border-radius:14px;background:#ffd34d22;border:2px solid #ffd34d88;color:#ffd34d;font-size:19px;font-weight:900;line-height:1.25;animation:tauntIn .5s cubic-bezier(.2,1.6,.4,1) both,tauntP 1.4s .6s ease-in-out infinite}
+.taunt.hot{background:#ff5fa233;border-color:#ff5fa2;color:#ff9cc8}
+@keyframes tauntIn{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+@keyframes tauntP{50%{transform:scale(1.05)}}
+@media (prefers-reduced-motion:reduce){.taunt{animation:none}}
 .next div{height:12px;border-radius:9px;background:#ffffff26;overflow:hidden;margin-top:6px}
 .next i{display:block;height:100%;width:0;background:linear-gradient(90deg,#5cffc8,#ffd34d);transition:width .8s .3s}
 .btn#gift::before{content:"★ "}
@@ -154,6 +159,7 @@ h2{margin:0;font-size:clamp(30px,8vw,46px);text-shadow:0 4px 0 #0006}
   <h2 id="tOver"></h2>
   <div class="big" id="final">0</div>
   <p class="sub" id="tRun"></p>
+  <p class="taunt" id="taunt" style="display:none"></p>
   <div class="next"><span id="nextT"></span><div><i id="nextB"></i></div></div>
   <button class="btn ad" id="cont" type="button"></button>
   <p class="sub" id="lastC" style="display:none;font-size:15px;opacity:.85"></p>
@@ -433,6 +439,23 @@ function step(dt){
     if(me.mode==="fly"&&!r.nm&&d2<(r.r+34)**2){r.nm=true;run.nm++;const nmc=A("rock")?6:A("fans")?3:2;runCoins+=nmc;floats.push({x:me.x,y:me.y-20,s:T.nm+" +"+nmc,l:1.2,c:"#5cffc8"});fly(me.x,me.y,2);beep(900,.08,"square",.05)}}
   trail.push([me.x,me.y]);if(trail.length>26)trail.shift();
 }
+// ---------- Game-over nudge: tells you how close you were to something ----------
+function taunt(old,rec){
+  const e=$("taunt");e.style.display="none";e.className="taunt";
+  if(rec||chal||score<1)return;
+  const pl=(n,a,b)=>n===1?a:b;const c=[];
+  if(old>0&&score<old){const d=old-score;
+    if(d<=5)c.push({p:10,hot:1,s:ES?`¡Te ${pl(d,"faltó","faltaron")} ${pl(d,"solo 1 punto","solo "+d+" puntos")} para tu récord!`:`Only ${d} ${pl(d,"point","points")} short of your record!`});
+    else if(score>=old*.7)c.push({p:6,s:ES?`¡Ya llevas el ${Math.round(score/old*100)}% de tu récord (${old})!`:`You reached ${Math.round(score/old*100)}% of your record (${old})!`})}
+  const ns=(Math.floor(reached/20)+1)*20,dS=ns-reached;
+  if(dS<=6){const S=SCENES[(Math.floor(reached/20)+1)%SCENES.length];c.push({p:9-dS*.5,s:ES?`¡Estabas a ${dS} ${pl(dS,"planeta","planetas")} de ${S.es}!`:`You were ${dS} ${pl(dS,"planet","planets")} from ${S.en}!`})}
+  const nl=(Math.floor(reached/10)+1)*10,dL=nl-reached;
+  if(dL<=3&&dL!==dS)c.push({p:7-dL*.5,s:ES?`¡A ${dL} ${pl(dL,"planeta","planetas")} del nivel ${nl/10+1}!`:`${dL} ${pl(dL,"planet","planets")} from level ${nl/10+1}!`});
+  if(old>0&&score<old&&!c.length)c.push({p:3,s:ES?`Tu récord es ${old}. ¡A por él!`:`Your record is ${old}. Go get it!`});
+  if(old===0)c.push({p:2,s:ES?`¡Buen comienzo! ¿Superas ${score}?`:`Nice start! Can you beat ${score}?`});
+  if(!c.length)return;c.sort((a,b)=>b.p-a.p);const m=c[0];
+  e.textContent=m.s;if(m.hot)e.classList.add("hot");e.style.display="";
+  if(m.hot)setTimeout(()=>beep(520,.12,"triangle",.08),250)}
 function die(){
   if(tut&&state==="play"&&lastSafe){orbit(lastSafe,-Math.PI/2,1);trail=[];shake=6;floats.push({x:vw/2,y:-cam+vh*.35,s:ES?"¡Casi! Otra vez":"Almost! Again",l:1.6,c:"#ffd34d",big:1});beep(300,.15,"triangle",.1);return}
   state="over";SDK.gameplayStop();beep(200,.4,"sawtooth",.1,.3);
@@ -440,7 +463,7 @@ function die(){
   save.coins+=runCoins;if(score>save.best)save.best=score;store();hud();
   setTimeout(()=>{if(state!=="over")return;
     const fin=()=>{if(state!=="over")return;$("recB").style.display=rec?"":"none";
-      $("chalRes").style.display=chal?"":"none";if(chal){const w=score>chal.target;$("chalRes").textContent=w?T.won.replace("{a}",score).replace("{b}",chal.target):score===chal.target?T.tie:T.lostC.replace("{n}",chal.target-score);$("chalRes").className="chalRes "+(w?"w":"");$("chalBtn").textContent=T.chalBack;if(w)rain3()}else $("chalBtn").textContent=T.chalBtn;$("tOver").textContent=T[why]||T.lost;$("final").textContent=score;$("tRun").textContent=`+${runCoins} ${T.run}`;nextUnlock();
+      $("chalRes").style.display=chal?"":"none";if(chal){const w=score>chal.target;$("chalRes").textContent=w?T.won.replace("{a}",score).replace("{b}",chal.target):score===chal.target?T.tie:T.lostC.replace("{n}",chal.target-score);$("chalRes").className="chalRes "+(w?"w":"");$("chalBtn").textContent=T.chalBack;if(w)rain3()}else $("chalBtn").textContent=T.chalBtn;$("tOver").textContent=T[why]||T.lost;$("final").textContent=score;$("tRun").textContent=`+${runCoins} ${T.run}`;nextUnlock();taunt(old,rec);
     $("cont").style.display=usedCont?"none":"";$("lastC").style.display=usedCont?"":"none";$("dbl").style.display=usedDbl||!runCoins?"none":"";show("over")};
     rec?jackpot(old,score,fin):fin()},650);
 }
