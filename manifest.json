@@ -2,6 +2,8 @@
   "name": "Orbit Post",
   "short_name": "Orbit Post",
   "start_url": "./index.html",
+  "scope": "./",
+  "id": "./",
   "display": "fullscreen",
   "orientation": "portrait",
   "background_color": "#170b3b",
