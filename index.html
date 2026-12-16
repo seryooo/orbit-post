@@ -295,11 +295,11 @@ function mHat(t,v){if(!noiseB){noiseB=ac.createBuffer(1,ac.sampleRate*.05,ac.sam
   const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noiseB;f.type="highpass";f.frequency.value=7000;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0005,t+.045);s.connect(f);f.connect(g);g.connect(musG);s.start(t)}
 function mKick(t,v){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0005,t+.18);o.connect(g);g.connect(musG);o.start(t);o.stop(t+.2)}
 function musInit(){try{ac=ac||new AudioContext();if(ac.state==="suspended")ac.resume();if(musG)return;
-  musG=ac.createGain();musG.gain.value=0;musF=ac.createBiquadFilter();musF.type="lowpass";musF.frequency.value=2600;musF.connect(musG);musG.connect(ac.destination);
+  musG=ac.createGain();musG.gain.value=0;musF=ac.createBiquadFilter();musF.type="lowpass";musF.frequency.value=2600;musF.connect(musG);musG.connect(ac.destination);musG._on=1;
   musT=ac.currentTime+.1;musOn=true;setInterval(musTick,40)}catch(e){}}
 function musLevel(){if(save.mute||save.music===false||adOn||document.hidden)return 0;return state==="play"?.55:state==="over"?.3:.4}
 function musTick(){if(!ac||!musG)return;const now=ac.currentTime;
-  musG.gain.setTargetAtTime(musLevel(),now,.25);
+  const L=musLevel();if(L===0){musG.gain.cancelScheduledValues(now);musG.gain.setValueAtTime(0,now);musG.disconnect()}else{if(!musG._on){try{musG.connect(ac.destination)}catch(e){}musG._on=1}musG.gain.setTargetAtTime(L,now,.25)}if(L===0)musG._on=0;
   if(musT<now-.1)musT=now+.05;
   if(musLevel()===0){musT=Math.max(musT,now);return}
   while(musT<now+.25){
@@ -617,9 +617,10 @@ $("dbl").onclick=async()=>{if(await ad("r")){usedDbl=true;save.coins+=runCoins;r
 $("gift").onclick=()=>{save.gift=today();save.coins+=50;store();fly(vw/2,-cam+vh*.75,15);setTimeout(hud,700);giftUI();beep(660,.1);setTimeout(()=>beep(990,.2),100)};
 $("openShop").onclick=()=>{renderShop();show("shopS");setTab(tab)};
 $("closeShop").onclick=()=>show("menu");
-$("mute").onclick=()=>{save.mute=!save.mute;store();updMute()};
-$("musB").onclick=()=>{save.music=save.music===false;store();updMus();musInit()};
-$("vibB").onclick=()=>{save.vib=save.vib===false;store();updMus();buzz(40)};
+$("mute").onclick=()=>{save.mute=!save.mute;store();updMute();musTick();musToast(save.mute?(ES?"🔇 Sonido: NO":"🔇 Sound: OFF"):(ES?"🔊 Sonido: SÍ":"🔊 Sound: ON"))};
+function musToast(s){let e=$("musToast");if(!e){e=document.createElement("div");e.id="musToast";e.style.cssText="position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:50;background:#14082ee6;color:#fff;font:800 17px 'Trebuchet MS',system-ui,sans-serif;padding:10px 18px;border-radius:14px;border:2px solid #ffffff33;pointer-events:none;transition:opacity .3s";document.body.appendChild(e)}e.textContent=s;e.style.opacity=1;clearTimeout(e._t);e._t=setTimeout(()=>e.style.opacity=0,1300)}
+$("musB").onclick=()=>{save.music=save.music===false;store();updMus();musInit();musTick();musToast(save.music===false?(ES?"🎵 Música: NO":"🎵 Music: OFF"):(ES?"🎵 Música: SÍ":"🎵 Music: ON"))};
+$("vibB").onclick=()=>{save.vib=save.vib===false;store();updMus();buzz(40);musToast(save.vib===false?(ES?"📳 Vibración: NO":"📳 Vibration: OFF"):(ES?"📳 Vibración: SÍ":"📳 Vibration: ON"))};
 updMus();
 function renderShop(){$("shop").innerHTML=SKINS.map((s,k)=>{const own=save.own.includes(k);
   return `<button class="skin ${save.skin===k?"sel":""} ${own?"":"lock"}" data-k="${k}" type="button"><canvas width="128" height="128"></canvas>${s.n}<em>${s.ab[ES?0:1]}</em><small>${save.skin===k?T.sel:own?T.owned:"● "+s.p}</small></button>`}).join("");
