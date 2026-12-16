@@ -405,14 +405,16 @@ function newRun(){
   pw=null;
   tut=!save.tut&&!(save.best>2)&&!daily&&!chal;tutN=0;tutGood=false;tutPath=[];tutQ=null;tutWait=0;
 }
-function orbit(p,a,dir){me={mode:"orbit",p,a,dir,x:0,y:0,vx:0,vy:0,ft:0,ot:0};if(!p.crumble)lastSafe=p}
+function orbit(p,a,dir){me={mode:"orbit",p,a,dir,x:0,y:0,vx:0,vy:0,ft:0,ot:0};me.x=px(p)+Math.cos(a)*ORB(p);me.y=p.y+Math.sin(a)*ORB(p);if(!p.crumble)lastSafe=p}
 const ORB=p=>p.r+26;
 const SK=()=>save.skin,A=k=>SKINS[save.skin].k===k,CT=()=>A("stamina")?5:3,MB=()=>A("show")?2:1,MX=()=>A("show")?6:5;let shield=0,chute=false;
 function speed(){return (220+Math.min(reached,120)*2.4)*(A("calm")?.82:A("robot")?.9:1)*(P("turbo")?1.3:1)}
+// Jump strength is the same for every character (slow characters only orbit slower, which makes timing easier)
+function jumpSpeed(){return (220+Math.min(reached,120)*2.4)*(P("turbo")?1.3:1)*(A("turbo")?1.5:1.25)}
 
 function launch(){
   if(state!=="play"||me.mode!=="orbit")return;
-  const p=me.p,s=speed()*(A("turbo")?1.5:1.25);
+  const p=me.p,s=jumpSpeed();
   me.vx=-Math.sin(me.a)*me.dir*s;me.vy=Math.cos(me.a)*me.dir*s;
   me.quick=score>0&&t-arriveT<1.1;me.mode="fly";me.ft=0;me.from=p;beep(380,.18,"sine",.12,2.2);
 }
@@ -799,7 +801,7 @@ function glass(g){
 // ---------- First-time tutorial: shows when a tap will land, slows time then, and forgives misses ----------
 let tut=false,tutN=0,tutGood=false,tutPath=[],tutQ=null,tutWait=0;
 function tutSim(){
-  const p=me.p,s=speed()*(A("turbo")?1.5:1.25),h=1/60,path=[];
+  const p=me.p,s=jumpSpeed(),h=1/60,path=[];
   let x=me.x,y=me.y,vx=-Math.sin(me.a)*me.dir*s,vy=Math.cos(me.a)*me.dir*s,ft=0;
   const L=vw/2-PW()/2-40,R=vw/2+PW()/2+40;
   for(let i=0;i<200;i++){ft+=h;
@@ -866,7 +868,7 @@ function pwDraw(){if(!pw||state!=="play"||!me)return;
   cx.textAlign="center";cx.globalAlpha=1}
 function aim(){
   if(!(A("chat")||A("robot")||P("aim"))||state!=="play"||me.mode!=="orbit")return;
-  const s0=speed()*1.25;let x=me.x,y=me.y,vx=-Math.sin(me.a)*me.dir*s0,vy=Math.cos(me.a)*me.dir*s0;const h=1/60;
+  const s0=jumpSpeed();let x=me.x,y=me.y,vx=-Math.sin(me.a)*me.dir*s0,vy=Math.cos(me.a)*me.dir*s0;const h=1/60;
   cx.fillStyle="#b37bff";
   for(let i=1;i<=60;i++){
     for(const q of planets){if(q===me.p)continue;const dx=px(q)-x,dy=q.y-y,d2=dx*dx+dy*dy;if(d2>260*260)continue;const d=Math.sqrt(d2);if(d<ORB(q)){i=99;break}const g=Math.min(2600*q.r*q.r/d2,900);vx+=dx/d*g*h;vy+=dy/d*g*h}
@@ -880,8 +882,9 @@ function postman(){
   if(selLook()&&rarOf(save.gs)===3&&state==="play"&&Math.random()<.3)fx.push({x:me.x+(Math.random()-.5)*20,y:me.y+(Math.random()-.5)*20,vx:0,vy:20,l:.6,c:"#ffd34d",sh:"star",r:0});
 }
 let last=performance.now();const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let physAcc=0;
 function frame(now){
-  const dt=Math.min((now-last)/1000,.04);last=now;step(tutScale(dt)*(P("slow")?.6:1));
+  const dt=Math.min((now-last)/1000,.04);last=now;{physAcc=Math.min(physAcc+tutScale(dt)*(P("slow")?.6:1),.1);while(physAcc>=1/60){step(1/60);physAcc-=1/60}} // fixed 1/60 s physics steps: the same flight on every phone, and the aim line / tutorial predict it exactly
   if(shake>.3&&!reduce){cv.style.transform=`translate(${(Math.random()-.5)*shake}px,${(Math.random()-.5)*shake}px)`;shake*=.86}else if(shake){shake=0;cv.style.transform=""}
   if(popT>0){popT-=dt;if(popT<=0)$("pop").style.opacity=0}
   if(me){const ty=me.mode==="orbit"?me.p.y:Math.min(me.from.y,me.y+60);camT=vh*.62-ty;cam+=(camT-cam)*Math.min(1,dt*3.5)}
