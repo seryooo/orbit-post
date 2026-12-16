@@ -21,7 +21,10 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .pop{position:fixed;top:170px;left:0;right:0;text-align:center;font-size:22px;color:var(--acc);text-shadow:0 3px 0 #0007;opacity:0;transition:opacity .2s;pointer-events:none}
 .pill{background:#ffffff1f;border-radius:999px;padding:6px 14px 6px 8px;display:flex;align-items:center;gap:8px;font-size:18px}
 .pill i{width:22px;height:22px;border-radius:50%;background:#ffd34d;box-shadow:inset -3px -3px 0 #d9970a}
-.icon{pointer-events:auto;width:46px;height:46px;border-radius:50%;border:0;background:#ffffff1f;color:#fff;font:inherit;font-size:20px;cursor:pointer}
+.icons{display:flex;gap:8px;pointer-events:none}
+.icon.off{opacity:.5}
+.icon.off::after{content:"";position:absolute;left:9px;right:9px;top:50%;height:3px;margin-top:-1.5px;background:#ff5fa2;transform:rotate(-45deg);border-radius:2px}
+.icon{position:relative;pointer-events:auto;width:46px;height:46px;border-radius:50%;border:0;background:#ffffff1f;color:#fff;font:inherit;font-size:20px;cursor:pointer}
 .screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));text-align:center}
 .screen.on{display:flex}
 .dim{background:#0b0420b8}
@@ -135,7 +138,7 @@ h2{margin:0;font-size:clamp(30px,8vw,46px);text-shadow:0 4px 0 #0006}
 <canvas id="cv"></canvas>
 <div class="hud">
   <div class="pill" id="coinPill"><i></i><span id="coins">0</span></div>
-  <button class="icon" id="mute" type="button" aria-label="Sound">♪</button>
+  <div class="icons"><button class="icon" id="musB" type="button" aria-label="Music">🎵</button><button class="icon" id="vibB" type="button" aria-label="Vibration" style="display:none">📳</button><button class="icon" id="mute" type="button" aria-label="Sound">🔊</button></div>
 </div>
 <div class="score" id="score"></div>
 <div class="mult" id="mult"><b id="mx">x1</b><span><i id="mbar"></i></span><small id="mnext"></small></div>
@@ -272,7 +275,49 @@ const SKINS=[
 // ---------- Audio ----------
 let ac=null,adOn=false;
 function beep(f,d=.08,type="triangle",v=.14,slide=0){if(save.mute||adOn)return;try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start();o.stop(t+d)}catch(e){}}
-const updMute=()=>{$("mute").textContent=save.mute?"✕":"♪";$("mute").setAttribute("aria-pressed",save.mute)};
+const updMute=()=>{$("mute").textContent=save.mute?"🔇":"🔊";$("mute").setAttribute("aria-pressed",save.mute)};
+// ---------- Vibration (phones that support it; iPhone Safari does not) ----------
+const canVib=!!navigator.vibrate&&/android|mobile/i.test(navigator.userAgent);
+function buzz(p){if(!canVib||save.vib===false||adOn||document.hidden)return;try{navigator.vibrate(p)}catch(e){}}
+// ---------- Music: a small synth that plays a different tune per scene and gets busier with the multiplier ----------
+const MUS=[
+ {r:57,bpm:100,w:"triangle",p:[[0,1],[-4,0],[3,0],[-2,0]]},
+ {r:62,bpm:108,w:"sine",p:[[0,0],[7,0],[9,1],[5,0]]},
+ {r:52,bpm:92,w:"sine",p:[[0,1],[5,0],[0,1],[3,0]]},
+ {r:54,bpm:96,w:"triangle",p:[[0,1],[-3,0],[-7,0],[-5,0]]},
+ {r:60,bpm:120,w:"square",p:[[0,1],[-4,0],[-2,0],[-5,1]]},
+ {r:55,bpm:110,w:"triangle",p:[[0,0],[-5,0],[-3,1],[-7,0]]},
+ {r:59,bpm:124,w:"sawtooth",p:[[0,1],[-2,0],[-4,0],[-5,0]]}];
+let musG=null,musF=null,musT=0,musStep=0,musOn=false,musSc=0,noiseB=null;
+const mf=m=>440*Math.pow(2,(m-69)/12);
+function mNote(m,t,d,type,v){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=mf(m);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0005,t+d);o.connect(g);g.connect(musF);o.start(t);o.stop(t+d+.05)}
+function mHat(t,v){if(!noiseB){noiseB=ac.createBuffer(1,ac.sampleRate*.05,ac.sampleRate);const d=noiseB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noiseB;f.type="highpass";f.frequency.value=7000;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0005,t+.045);s.connect(f);f.connect(g);g.connect(musG);s.start(t)}
+function mKick(t,v){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0005,t+.18);o.connect(g);g.connect(musG);o.start(t);o.stop(t+.2)}
+function musInit(){try{ac=ac||new AudioContext();if(ac.state==="suspended")ac.resume();if(musG)return;
+  musG=ac.createGain();musG.gain.value=0;musF=ac.createBiquadFilter();musF.type="lowpass";musF.frequency.value=2600;musF.connect(musG);musG.connect(ac.destination);
+  musT=ac.currentTime+.1;musOn=true;setInterval(musTick,40)}catch(e){}}
+function musLevel(){if(save.mute||save.music===false||adOn||document.hidden)return 0;return state==="play"?.55:state==="over"?.3:.4}
+function musTick(){if(!ac||!musG)return;const now=ac.currentTime;
+  musG.gain.setTargetAtTime(musLevel(),now,.25);
+  if(musT<now-.1)musT=now+.05;
+  if(musLevel()===0){musT=Math.max(musT,now);return}
+  while(musT<now+.25){
+    if(musStep%32===0)musSc=sc%MUS.length;
+    const S=MUS[musSc],st=60/S.bpm/2,bar=Math.floor(musStep/8)%4,b=musStep%8,ch=S.p[bar],third=ch[1]?3:4;
+    const lvl=state!=="play"?0:mult>=5?3:mult>=3?2:1,sq=S.w==="square"||S.w==="sawtooth";
+    const tones=[0,third,7,12],pat=[0,1,2,3,2,1,2,3];
+    mNote(S.r+12+ch[0]+tones[pat[b]],musT,st*1.6,S.w,(sq?.018:.045)*(lvl===0?.8:1));
+    if(lvl>=2&&b%2===1)mNote(S.r+24+ch[0]+tones[(b+1)%4],musT+st/2,st*.8,"sine",.018);
+    if(b===0||b===4)mNote(S.r-12+ch[0],musT,st*3.5,"triangle",lvl===0?.07:.1);
+    if(b===0)[0,third,7].forEach(k=>mNote(S.r+ch[0]+k,musT,st*7.5,"sine",.014));
+    if(lvl>=2&&b%2===1)mHat(musT,.05);
+    if(lvl>=3&&(b===0||b===4))mKick(musT,.22);
+    musT+=st;musStep++}}
+addEventListener("pointerdown",musInit);addEventListener("keydown",musInit);
+document.addEventListener("visibilitychange",()=>{if(!ac)return;if(document.hidden)ac.suspend&&ac.suspend();else ac.resume&&ac.resume()});
+const updMus=()=>{$("musB").classList.toggle("off",save.music===false);$("musB").setAttribute("aria-pressed",save.music!==false);
+  $("vibB").style.display=canVib?"":"none";$("vibB").classList.toggle("off",save.vib===false);$("vibB").setAttribute("aria-pressed",save.vib!==false)};
 
 // ---------- Canvas ----------
 const cv=$("cv"),cx=cv.getContext("2d");
@@ -295,7 +340,7 @@ const SCENES=[
  {es:"Vía Dorada",en:"Golden Way",a:"#050505",b:"#1e1a10",st:"#ffe9a8",neb:"#ffd34d",deco:"dust"},
  {es:"Dimensión Neón",en:"Neon Dimension",a:"#05010f",b:"#1a0638",st:"#ff7eff",neb:"#00e5ff",deco:"grid"}];
 let sc=0,scPrev=0,scT=1,warp=0;
-function setScene(i){i%=SCENES.length;if(i===sc)return;scPrev=sc;sc=i;scT=0;warp=1.4;
+function setScene(i){i%=SCENES.length;if(i===sc)return;buzz([30,50,30,50,60]);scPrev=sc;sc=i;scT=0;warp=1.4;
   const z=$("zone");z.querySelector("b").textContent=SCENES[i][ES?"es":"en"];z.classList.remove("on");void z.offsetWidth;z.classList.add("on");
   shake=14;[392,523,659,784,1046].forEach((f,k)=>setTimeout(()=>beep(f,.3,"sine",.1),k*110));beep(120,1,"sawtooth",.05,4)}
 function scene(i,al){
@@ -374,15 +419,15 @@ function capture(q){
   if(reached%10===0){const L=reached/10;floats.push({x:vw/2,y:-cam+vh*.42,s:`${T.lvl} ${L+1}`,l:2,c:"#5cffc8",big:1});const h=T.lv[Math.min(L,6)];if(h&&L<=6)setTimeout(()=>pop(h),400);beep(330,.2,"square",.06);setTimeout(()=>beep(660,.3,"square",.06),180);shake=10}
   arriveT=t;combo++;comboT=CT();const om=mult;mult=Math.min(MX(),MB()+Math.floor(combo/5));
   let pts=1,coins=1,msg="";
-  if(q.mail&&!q.done){q.done=true;run.mail++;pts=3;coins=3;msg=T.mail;signature(qx,q.y);shake=8}
-  else{beep(440+Math.min(combo,20)*30,.1);burst(qx,q.y,q.col[0],14);shake=Math.max(shake,3)}
+  if(q.mail&&!q.done){q.done=true;run.mail++;pts=3;coins=3;msg=T.mail;signature(qx,q.y);shake=8;buzz([20,40,25])}
+  else{beep(440+Math.min(combo,20)*30,.1);buzz(12);burst(qx,q.y,q.col[0],14);shake=Math.max(shake,3)}
   if(me.quick&&!me.wasQuick){pts++;coins++;msg=msg||T.quick}
   pts*=mult;coins*=mult;
   if(A("likes"))coins++;if(A("luck")&&q.mail&&Math.random()<.25){coins*=3;msg=ES?"¡SUERTE x3!":"LUCKY x3!"}if(A("fans"))coins=Math.ceil(coins*1.5);if(A("precision"))pts=Math.ceil(pts*1.25);const prev=score;score+=pts;runCoins+=coins;$("score").textContent=score;bump($("score"));
   floats.push({x:qx,y:q.y-q.r-20,s:"+"+pts,l:1.1,c:mult>1?"#ffd34d":"#fff"});
   fly(qx,q.y,Math.min(coins,10));
   if(mult>om)progress("mult",mult);
-  if(mult>om){msg=`x${mult}!`;shake=10;burst(qx,q.y,"#5cffc8",30);beep(784,.12);setTimeout(()=>beep(1046,.2),120)}
+  if(mult>om){msg=`x${mult}!`;shake=10;buzz([15,30,15,30,30]);burst(qx,q.y,"#5cffc8",30);beep(784,.12);setTimeout(()=>beep(1046,.2),120)}
   if(Math.floor(score/25)>Math.floor(prev/25)){msg=String(Math.floor(score/25)*25)+"!";shake=12;for(let k=0;k<3;k++)setTimeout(()=>burst(vw*Math.random(),-cam+vh*.3,COLS[k][0],30),k*120)}
   if(!beatBest&&save.best>0&&score>save.best){beatBest=true;msg=T.best2;shake=12;burst(qx,q.y,"#ff5fa2",40);beep(1200,.3,"sine",.12,.5)}
   if(msg)pop(msg);setMult();
@@ -436,7 +481,7 @@ function step(dt){
   }
   if(state!=="play")return;
   for(const r of rocks){const dx=X(r.fx)-me.x,dy=r.y-me.y,d2=dx*dx+dy*dy;if(d2<(A("ghost")?r.r*.5+4:r.r+9)**2){if(shield){shield--;r.dead=1;burst(X(r.fx),r.y,"#8c7aa8",30);pop(ES?"¡REGATE!":"DRIBBLE!");shake=10;beep(700,.15,"square",.08);continue}why="hit";burst(me.x,me.y,"#fff",30);shake=16;return die()}
-    if(me.mode==="fly"&&!r.nm&&d2<(r.r+34)**2){r.nm=true;run.nm++;const nmc=A("rock")?6:A("fans")?3:2;runCoins+=nmc;floats.push({x:me.x,y:me.y-20,s:T.nm+" +"+nmc,l:1.2,c:"#5cffc8"});fly(me.x,me.y,2);beep(900,.08,"square",.05)}}
+    if(me.mode==="fly"&&!r.nm&&d2<(r.r+34)**2){r.nm=true;run.nm++;buzz(8);const nmc=A("rock")?6:A("fans")?3:2;runCoins+=nmc;floats.push({x:me.x,y:me.y-20,s:T.nm+" +"+nmc,l:1.2,c:"#5cffc8"});fly(me.x,me.y,2);beep(900,.08,"square",.05)}}
   trail.push([me.x,me.y]);if(trail.length>26)trail.shift();
 }
 // ---------- Game-over nudge: tells you how close you were to something ----------
@@ -458,7 +503,7 @@ function taunt(old,rec){
   if(m.hot)setTimeout(()=>beep(520,.12,"triangle",.08),250)}
 function die(){
   if(tut&&state==="play"&&lastSafe){orbit(lastSafe,-Math.PI/2,1);trail=[];shake=6;floats.push({x:vw/2,y:-cam+vh*.35,s:ES?"¡Casi! Otra vez":"Almost! Again",l:1.6,c:"#ffd34d",big:1});beep(300,.15,"triangle",.1);return}
-  state="over";SDK.gameplayStop();beep(200,.4,"sawtooth",.1,.3);
+  state="over";SDK.gameplayStop();buzz([60,40,120]);beep(200,.4,"sawtooth",.1,.3);
   const old=save.best,rec=score>old&&score>=5;runStats();submitScore(score);
   save.coins+=runCoins;if(score>save.best)save.best=score;store();hud();
   setTimeout(()=>{if(state!=="over")return;
@@ -534,7 +579,7 @@ function submitScore(score){}
 
 function rain3(){for(let k=0;k<5;k++)setTimeout(()=>burst(vw*Math.random(),-cam+vh*Math.random()*.5,COLS[k%COLS.length][0],30),k*150);[659,880,1175].forEach((f,i)=>setTimeout(()=>beep(f,.2),i*120))}
 // ---------- New record jackpot ----------
-function jackpot(old,val,done){
+function jackpot(old,val,done){buzz([40,60,40,60,40,60,220]);
   const J=$("jack"),N=$("jNum");J.innerHTML=J.dataset.tpl;J.classList.add("on");
   const N2=$("jNum");let fin=false;J.querySelector(".jt1").textContent=T.jack1;J.querySelector(".jt2").textContent=T.jack2;J.querySelector(".jt3").textContent=T.jack3.replace("{o}",old);
   const close=()=>{if(fin)return;fin=true;J.classList.remove("on");J.innerHTML="";done()};
@@ -573,6 +618,9 @@ $("gift").onclick=()=>{save.gift=today();save.coins+=50;store();fly(vw/2,-cam+vh
 $("openShop").onclick=()=>{renderShop();show("shopS");setTab(tab)};
 $("closeShop").onclick=()=>show("menu");
 $("mute").onclick=()=>{save.mute=!save.mute;store();updMute()};
+$("musB").onclick=()=>{save.music=save.music===false;store();updMus();musInit()};
+$("vibB").onclick=()=>{save.vib=save.vib===false;store();updMus();buzz(40)};
+updMus();
 function renderShop(){$("shop").innerHTML=SKINS.map((s,k)=>{const own=save.own.includes(k);
   return `<button class="skin ${save.skin===k?"sel":""} ${own?"":"lock"}" data-k="${k}" type="button"><canvas width="128" height="128"></canvas>${s.n}<em>${s.ab[ES?0:1]}</em><small>${save.skin===k?T.sel:own?T.owned:"● "+s.p}</small></button>`}).join("");
   $("shop").querySelectorAll("canvas").forEach((c,k)=>{const g=c.getContext("2d");g.translate(64,78);g.scale(2.9,2.9);hero(g,k,null)})}
