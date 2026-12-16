@@ -387,7 +387,7 @@ function addPlanet(){
   planets.push({fx,y:p?p.y-gap:0,r,col:COLS[n%COLS.length],mail:n>1&&R()<(A("recipe")?.62:.4),done:false,ring:R()<.3,
     sw:n>20&&R()<Math.min(.25+(n-20)*.012,.7)?(.05+R()*(.06+Math.min(n-20,60)*.0012)):0,ph:R()*6,dir:R()<.5?1:-1,id:n,
     crumble:n>40&&R()<Math.min(.2+(n-40)*.01,.5)?Math.max(1.3,2.6-(n-40)*.015):0});
-  {const q=planets[planets.length-1];q.gold=q.mail&&n>=4&&seeded(runSeed*7919+n*104729)()<.2}
+  {const q=planets[planets.length-1];q.gold=q.mail&&n>=10&&n-lastGold>=6&&Math.random()<.24;if(q.gold)lastGold=n} // golden mailbox: random every run, never in the first 10 planets, at least 6 apart
   const rv=1+Math.max(0,n-50)/40;
   if(n>10&&R()<Math.min(.3+(n-10)*.01,.75))rocks.push({y:my+(R()-.5)*40,fx:R(),v:(.08+R()*.12)*rv*(R()<.5?1:-1),r:9+R()*7,rot:0});
   if(n>50&&R()<.35)rocks.push({y:my-35,fx:R(),v:(.1+R()*.12)*rv*(R()<.5?1:-1),r:8+R()*5,rot:0});
@@ -395,6 +395,7 @@ function addPlanet(){
 }
 const px=p=>X(p.fx+(p.sw?Math.sin(t*1.3+p.ph)*p.sw:0));
 function newRun(){
+  lastGold=-99;
   runSeed=chal?chal.seed:daily?dayNum()%60466176:Math.floor(Math.random()*60466176);rng=seeded(runSeed);run={mail:0,nm:0};
   sc=scPrev=0;scT=1;warp=0;
   planets=[];made=0;rocks=[];holes=[];fx=[];trail=[];score=0;runCoins=0;combo=0;mult=MB();comboT=0;beatBest=false;shield=A("dribble")||A("hero")?1:A("keeper")?2:0;chute=A("parachute");if(A("duende")){combo=5;mult=Math.min(MX(),MB()+1);comboT=CT()}floats=[];flies=[];setMult();usedCont=false;usedDbl=false;
@@ -840,7 +841,7 @@ const PWS=[
  {k:"magnet",i:"🧲",es:"IMÁN",en:"MAGNET",d:15,c:"#ff8a3d",ds:"Monedas x2 y los planetas te atrapan antes",dn:"x2 coins and planets catch you sooner"},
  {k:"ghost",i:"👻",es:"FANTASMA",en:"GHOST",d:10,c:"#d9c8ff",ds:"Atraviesas los asteroides",dn:"Fly through asteroids"},
  {k:"double",i:"✨",es:"PUNTOS x2",en:"x2 POINTS",d:15,c:"#5cffc8",ds:"Cada planeta vale el doble",dn:"Every planet is worth double"}];
-let pw=null;
+let pw=null,lastGold=-99;
 const P=k=>!!pw&&pw.k===k;
 function givePw(){if(state!=="play")return;const o=PWS[Math.floor(Math.random()*PWS.length)];pw=Object.assign({},o,{t:o.d});
   floats.push({x:vw/2,y:-cam+vh*.3,s:o.i+" "+(ES?o.es:o.en)+"!",l:2.2,c:o.c,big:1});
