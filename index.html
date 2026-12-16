@@ -642,7 +642,7 @@ function renderSkins(){
   const fe=featured();
   const list=[{i:-1,r:-1},...GS.slice().sort((a,b)=>(b.i===fe)-(a.i===fe))];
   $("gsk").innerHTML=list.map(x=>{const L=x.i<0?null:LOOKS[x.i],R=x.r<0?null:RAR[x.r],own=x.i<0||gsOwned(x.i),sel=x.i<0?!selLook():save.gs===x.i;
-    const pr=x.i<0?0:gsPrice(x.i),deal=x.i===fe;
+    const pr=x.i<0?0:gsPrice(x.i),deal=x.i===fe&&!own;
     return `<button class="gsc r${x.r} ${sel?"sel":""} ${deal?"deal":""}" data-i="${x.i}" type="button" style="--rc:${R?R.c:"#fff"}">${deal?`<em class="badge">${T.deal}</em>`:""}<canvas width="140" height="140"></canvas><b>${L?L[ES?"es":"en"]:T.noSkin}</b><span class="rar">${R?R[ES?"es":"en"]:""}</span><small>${sel?"✓ "+T.sel:own?T.owned:(deal?`<s>${RAR[x.r].p}</s> `:"")+"● "+pr}</small></button>`}).join("");
   cancelAnimationFrame(gRaf);const cs=[...$("gsk").querySelectorAll("canvas")];
   const loop=()=>{if(!$("shopS").classList.contains("on")||tab!=="s")return;cs.forEach((c,n)=>{const x=list[n],g=c.getContext("2d");g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,140,140);g.translate(70,74);g.scale(2.2,2.2);
